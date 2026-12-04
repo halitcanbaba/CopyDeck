@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -210,29 +210,29 @@ body.resizing.rowdrag{cursor:row-resize}
 </head>
 <body>
 <header>
-  <button class="sbtoggle" data-act="toggle-sidebar" id="sbtoggle" title="Hesap panelini gizle / göster">
+  <button class="sbtoggle" data-act="toggle-sidebar" id="sbtoggle" title="Show / hide the accounts panel">
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="14" height="12" rx="2.5"/><path d="M7 3v12"/></svg>
   </button>
   <div class="tabs" id="tabs"></div>
   <div id="navextra"></div>
   <button class="copyswitch" id="copyswitch" data-act="toggle-copy"><span class="led"></span><span id="copylabel"></span></button>
-  <button class="btn primary small" data-act="add-account">+ Terminal ekle</button>
+  <button class="btn primary small" data-act="add-account">+ Add terminal</button>
 </header>
 <div class="layout">
   <aside>
-    <div class="side-head"><h2>Hesaplar</h2>
-      <button class="btn ghost small" data-act="select-all" id="selall">Tümünü seç</button></div>
+    <div class="side-head"><h2>Accounts</h2>
+      <button class="btn ghost small" data-act="select-all" id="selall">Select all</button></div>
     <div class="stats" id="stats"></div>
     <div id="accounts"></div>
   </aside>
   <main>
     <div class="orderbar" id="orderbar">
-      <div class="field sym"><small>Sembol</small><input type="text" id="o-sym" list="symlist" placeholder="EURUSD" autocomplete="off"><datalist id="symlist"></datalist></div>
+      <div class="field sym"><small>Symbol</small><input type="text" id="o-sym" list="symlist" placeholder="EURUSD" autocomplete="off"><datalist id="symlist"></datalist></div>
       <div class="field"><small>Lot</small><input type="text" id="o-vol" value="0.01" inputmode="decimal"></div>
-      <div class="field"><small>Zarar durdur (SL)</small><input type="text" id="o-sl" placeholder="fiyat" inputmode="decimal"></div>
-      <div class="field"><small>Kâr al (TP)</small><input type="text" id="o-tp" placeholder="fiyat" inputmode="decimal"></div>
-      <button class="btn sell" data-act="order" data-side="sell">SAT</button>
-      <button class="btn buy" data-act="order" data-side="buy">AL</button>
+      <div class="field"><small>Stop loss (SL)</small><input type="text" id="o-sl" placeholder="price" inputmode="decimal"></div>
+      <div class="field"><small>Take profit (TP)</small><input type="text" id="o-tp" placeholder="price" inputmode="decimal"></div>
+      <button class="btn sell" data-act="order" data-side="sell">SELL</button>
+      <button class="btn buy" data-act="order" data-side="buy">BUY</button>
       <div class="target" id="o-target"></div>
     </div>
     <div class="toolbar" id="toolbar"></div>
@@ -260,7 +260,7 @@ async function api(method, args = {}) {
   const r = await fetch("/api", {method: "POST", headers: {"Content-Type": "application/json", "X-Token": TOKEN},
                                  body: JSON.stringify({method, args})});
   const j = await r.json();
-  if (!j.ok) throw new Error(j.error || "Hata");
+  if (!j.ok) throw new Error(j.error || "Error");
   return j.result;
 }
 async function act(method, args, okText) {
@@ -279,13 +279,13 @@ function put(id, html) {            // only touch the DOM when something changed
   cache[id] = html;
   document.getElementById(id).innerHTML = html;
 }
-const money = v => (v ?? 0).toLocaleString("tr-TR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const money = v => (v ?? 0).toLocaleString("en-US", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const signed = v => `<span class="num ${v > 0 ? "up" : v < 0 ? "down" : ""}">${v > 0 ? "+" : ""}${money(v)}</span>`;
 const price = v => v ? String(+(+v).toFixed(5)) : "—";
 const lot = v => (+v).toFixed(2);
 const accName = id => { const a = S.accounts.find(x => x.id === id); return a ? a.name : "?"; };
 // The account actually logged in inside the terminal wins over what was typed.
-const accLogin = a => a.account ? a.account.login : (a.login || "hesap yok");
+const accLogin = a => a.account ? a.account.login : (a.login || "no account");
 const OTYPE = {buy_limit: "Buy Limit", sell_limit: "Sell Limit", buy_stop: "Buy Stop", sell_stop: "Sell Stop",
                buy_stop_limit: "Buy Stop Limit", sell_stop_limit: "Sell Stop Limit"};
 
@@ -300,23 +300,23 @@ function render() {
   const cur = curs.size === 1 ? " " + [...curs][0] : "";
   const sum = k => on.reduce((t, a) => t + a.account[k], 0);
   put("stats", `
-    <div class="stat"><small>Bağlı hesap</small><b class="num">${on.length} / ${acc.length}</b></div>
-    <div class="stat"><small>Toplam bakiye</small><b class="num">${money(sum("balance"))}${cur}</b></div>
-    <div class="stat"><small>Toplam varlık</small><b class="num">${money(sum("equity"))}${cur}</b></div>
-    <div class="stat"><small>Açık kâr/zarar</small><b>${signed(sum("profit"))}</b></div>`);
+    <div class="stat"><small>Connected</small><b class="num">${on.length} / ${acc.length}</b></div>
+    <div class="stat"><small>Total balance</small><b class="num">${money(sum("balance"))}${cur}</b></div>
+    <div class="stat"><small>Total equity</small><b class="num">${money(sum("equity"))}${cur}</b></div>
+    <div class="stat"><small>Open P/L</small><b>${signed(sum("profit"))}</b></div>`);
   $("#copyswitch").classList.toggle("on", S.copy_enabled);
-  $("#copylabel").textContent = S.copy_enabled ? "Kopyalama açık" : "Kopyalama durduruldu";
-  $("#selall").textContent = selected.size === acc.length && acc.length ? "Seçimi kaldır" : "Tümünü seç";
+  $("#copylabel").textContent = S.copy_enabled ? "Copying on" : "Copying paused";
+  $("#selall").textContent = selected.size === acc.length && acc.length ? "Clear selection" : "Select all";
   $("#selall").style.visibility = acc.length ? "visible" : "hidden";
 
   put("accounts", acc.length ? acc.map(accountCard).join("") : `
-    <div class="empty"><h3>Henüz terminal yok</h3><p>İlk MT5 terminalinizi ekleyin; bu pencerenin içinde açılır.</p>
-    <button class="btn primary" data-act="add-account">+ Terminal ekle</button></div>`);
+    <div class="empty"><h3>No terminals yet</h3><p>Add your first MT5 terminal; it opens inside this window.</p>
+    <button class="btn primary" data-act="add-account">+ Add terminal</button></div>`);
 
   const n = selected.size;
-  put("o-target", n ? `<b style="color:var(--text)">${n} hesaba</b> gönderilecek` : "Emir için soldan hesap seçin");
+  put("o-target", n ? `<b style="color:var(--text)">${n} account${n > 1 ? "s" : ""}</b> selected for orders` : "Select accounts on the left to send an order");
   const npos = acc.reduce((t, a) => t + a.positions.length, 0), nord = acc.reduce((t, a) => t + a.orders.length, 0);
-  const tabsDef = [["terminals", "Terminaller", null], ["positions", "Pozisyonlar", npos], ["orders", "Bekleyen emirler", nord], ["links", "Kopyalama", S.links.length], ["log", "Günlük", null]];
+  const tabsDef = [["terminals", "Terminals", null], ["positions", "Positions", npos], ["orders", "Pending orders", nord], ["links", "Copying", S.links.length], ["log", "Log", null]];
   put("tabs", tabsDef.map(([k, t, c]) => `<button class="tab ${tab === k ? "on" : ""}" data-act="tab" data-tab="${k}">${t}${c ? `<i>${c}</i>` : ""}</button>`).join(""));
   $("#view").classList.toggle("term", tab === "terminals");
   $("#orderbar").classList.toggle("hide", tab !== "positions");
@@ -335,13 +335,13 @@ function viewTerminals() {
   if (!acc.length) layoutN = 0;
   shown = shown.filter(id => acc.some(a => a.id === id)).slice(0, layoutN);
   for (const a of acc) { if (shown.length >= layoutN) break; if (!shown.includes(a.id)) shown.push(a.id); }
-  put("navextra", `<div class="seg" title="Aynı anda görünen terminal sayısı">${[1, 2, 4, 6].map(n =>
+  put("navextra", `<div class="seg" title="Number of terminals shown at once">${[1, 2, 4, 6].map(n =>
       `<button class="${layoutN === n ? "on" : ""}" data-act="layout" data-n="${n}">${n}</button>`).join("")}</div>
     <div class="chips">${acc.map(a => `<button class="chip ${shown.includes(a.id) ? "on" : ""}" data-act="show-acc" data-id="${a.id}">
       <span class="d ${dotClass(a)}"></span>${esc(a.name)}</button>`).join("")}</div>`);
-  if (!acc.length) return put("view", `<div class="empty"><h3>Terminaller burada açılır</h3>
-    <p>Eklediğiniz her MetaTrader 5 terminali bu pencerenin içinde çalışır; 1, 2, 4 veya 6 terminali yan yana görebilirsiniz.</p>
-    <button class="btn primary" data-act="add-account">+ Terminal ekle</button></div>`);
+  if (!acc.length) return put("view", `<div class="empty"><h3>Terminals open here</h3>
+    <p>Every MetaTrader 5 terminal you add runs inside this window; view 1, 2, 4 or 6 of them side by side.</p>
+    <button class="btn primary" data-act="add-account">+ Add terminal</button></div>`);
   // With fewer accounts than the chosen layout, use the smallest grid that
   // still fits them instead of leaving half the window empty.
   const eff = Math.min(layoutN, acc.length);
@@ -351,19 +351,19 @@ function viewTerminals() {
   const slot = i => {
     const a = acc.find(x => x.id === shown[i]);
     const flex = `style="flex-grow:${(sz.c[i % colsN] * 1000).toFixed(1)}"`;
-    if (!a) return `<div class="slot" ${flex}><div class="slot-body">Boş alan</div></div>`;
+    if (!a) return `<div class="slot" ${flex}><div class="slot-body">Empty</div></div>`;
     const info = a.account;
-    const note = drag ? "" : a.type === "sim" ? "Simülasyon hesabının terminal penceresi yoktur."
+    const note = drag ? "" : a.type === "sim" ? "Simulated accounts have no terminal window."
       : a.status.state === "error" ? esc(a.status.text)
-      : a.online ? "Terminal yükleniyor…" : esc(a.status.text || "Terminal başlatılıyor…");
+      : a.online ? "Loading terminal…" : esc(a.status.text || "Starting terminal…");
     return `<div class="slot" ${flex}><div class="slot-head"><b>${esc(a.name)}</b>
         <span class="muted">${esc(accLogin(a))} · ${esc(info ? info.server : a.server || "")}</span>
-        <span style="flex:1"></span>${info ? `<span class="muted">Varlık</span><span class="num">${money(info.equity)}</span>
-        <span class="muted">K/Z</span>${signed(info.profit)}` : `<span class="muted">${a.status.state === "error" ? "Hata" : "Bağlanıyor"}</span>`}</div>
+        <span style="flex:1"></span>${info ? `<span class="muted">Equity</span><span class="num">${money(info.equity)}</span>
+        <span class="muted">P/L</span>${signed(info.profit)}` : `<span class="muted">${a.status.state === "error" ? "Error" : "Connecting"}</span>`}</div>
       <div class="slot-body" ${a.type === "mt5" ? `data-dock="${a.id}"` : ""}>${note}</div></div>`;
   };
   // Rows and columns are separated by draggable splitters.
-  const gut = (axis, i) => `<div class="gut ${axis === "c" ? "v" : "h"}" data-axis="${axis}" data-i="${i}" data-key="${key}" title="Sürükleyerek boyutlandırın; çift tıklayınca eşitlenir"></div>`;
+  const gut = (axis, i) => `<div class="gut ${axis === "c" ? "v" : "h"}" data-axis="${axis}" data-i="${i}" data-key="${key}" title="Drag to resize; double-click to even out"></div>`;
   let html = `<div class="tgrid">`;
   for (let r = 0; r < rowsN; r++) {
     if (r) html += gut("r", r - 1);
@@ -445,25 +445,25 @@ window.addEventListener("resize", syncDock);
 function accountCard(a) {
   const st = a.status.state;
   let pill, msg = "";
-  if (a.online && a.connected) pill = `<span class="pill ok">Bağlı</span>`;
-  else if (a.online) { pill = `<span class="pill wait">Sunucu yok</span>`; msg = `<div class="acc-msg">Broker sunucusuna bağlanılamıyor</div>`; }
-  else if (st === "error") { pill = `<span class="pill err">Hata</span>`; msg = `<div class="acc-msg err">${esc(a.status.text)}</div>`; }
-  else { pill = `<span class="pill wait">Bağlanıyor</span>`; msg = `<div class="acc-msg">${esc(a.status.text || "Başlatılıyor…")}</div>`; }
+  if (a.online && a.connected) pill = `<span class="pill ok">Connected</span>`;
+  else if (a.online) { pill = `<span class="pill wait">No server</span>`; msg = `<div class="acc-msg">Cannot reach the broker's server</div>`; }
+  else if (st === "error") { pill = `<span class="pill err">Error</span>`; msg = `<div class="acc-msg err">${esc(a.status.text)}</div>`; }
+  else { pill = `<span class="pill wait">Connecting</span>`; msg = `<div class="acc-msg">${esc(a.status.text || "Starting…")}</div>`; }
   if (a.online && a.connected && !a.trade_allowed)
-    msg = `<div class="acc-msg">Algo Trading kapalı: kopyalama ve buradan emir çalışmaz. Terminalin araç çubuğundaki "Algo Trading" düğmesine basın.</div>`;
+    msg = `<div class="acc-msg">Algo Trading is off: copying and orders sent from here will not work. Press the "Algo Trading" button on the terminal's toolbar.</div>`;
   const i = a.account;
   const nums = i ? `<div class="acc-nums">
-      <div><small>Bakiye</small><span class="num">${money(i.balance)}</span></div>
-      <div><small>Varlık</small><span class="num">${money(i.equity)}</span></div>
-      <div><small>K/Z</small>${signed(i.profit)}</div></div>` : "";
-  const tags = [a.is_source ? `<span class="pill src">Kaynak</span>` : "", a.is_target ? `<span class="pill">Hedef</span>` : "",
-                a.positions.length ? `<span class="pill">${a.positions.length} pozisyon</span>` : "",
-                a.type === "sim" ? `<span class="pill">Simülasyon</span>` : ""].join("");
+      <div><small>Balance</small><span class="num">${money(i.balance)}</span></div>
+      <div><small>Equity</small><span class="num">${money(i.equity)}</span></div>
+      <div><small>P/L</small>${signed(i.profit)}</div></div>` : "";
+  const tags = [a.is_source ? `<span class="pill src">Source</span>` : "", a.is_target ? `<span class="pill">Target</span>` : "",
+                a.positions.length ? `<span class="pill">${a.positions.length} position${a.positions.length > 1 ? "s" : ""}</span>` : "",
+                a.type === "sim" ? `<span class="pill">Simulation</span>` : ""].join("");
   return `<div class="acc ${selected.has(a.id) ? "sel" : ""}">
-    <input type="checkbox" data-act="select" data-id="${a.id}" ${selected.has(a.id) ? "checked" : ""} title="Emir için seç">
+    <input type="checkbox" data-act="select" data-id="${a.id}" ${selected.has(a.id) ? "checked" : ""} title="Select for orders">
     <div class="acc-main">
-      <div class="acc-top"><span class="acc-name" data-act="show-acc" data-id="${a.id}" title="Terminalini göster">${esc(a.name)}</span>${pill}
-        <button class="kebab" data-act="menu" data-id="${a.id}" title="İşlemler">⋯</button></div>
+      <div class="acc-top"><span class="acc-name" data-act="show-acc" data-id="${a.id}" title="Show its terminal">${esc(a.name)}</span>${pill}
+        <button class="kebab" data-act="menu" data-id="${a.id}" title="Actions">⋯</button></div>
       <div class="acc-sub">${esc(accLogin(a))} · ${esc(i ? i.server : a.server || "")}${i ? " · " + esc(i.currency) : ""}</div>
       ${msg}${nums}${tags ? `<div class="acc-tags">${tags}</div>` : ""}
     </div></div>`;
@@ -472,64 +472,64 @@ function accountCard(a) {
 function viewPositions() {
   const rows = [];
   for (const a of S.accounts) for (const p of a.positions) rows.push([a, p]);
-  put("toolbar", `<span class="muted">Tüm hesaplardaki açık pozisyonlar</span><span class="grow"></span>
-    ${rows.length ? `<button class="btn small danger" data-act="close-all">Tümünü kapat</button>` : ""}`);
-  if (!rows.length) return put("view", `<div class="empty"><h3>Açık pozisyon yok</h3><p>Yukarıdan seçili hesaplara emir gönderebilir veya Kopyalama sekmesinden hesapları birbirine bağlayabilirsiniz.</p></div>`);
-  put("view", `<table><thead><tr><th>Hesap</th><th>Sembol</th><th>Yön</th><th class="r">Lot</th><th class="r">Açılış</th>
-    <th class="r">Güncel</th><th class="r">SL</th><th class="r">TP</th><th class="r">K/Z</th><th></th></tr></thead><tbody>` +
+  put("toolbar", `<span class="muted">Open positions on all accounts</span><span class="grow"></span>
+    ${rows.length ? `<button class="btn small danger" data-act="close-all">Close all</button>` : ""}`);
+  if (!rows.length) return put("view", `<div class="empty"><h3>No open positions</h3><p>Send an order to the selected accounts above, or link accounts in the Copying tab.</p></div>`);
+  put("view", `<table><thead><tr><th>Account</th><th>Symbol</th><th>Side</th><th class="r">Lot</th><th class="r">Open</th>
+    <th class="r">Current</th><th class="r">SL</th><th class="r">TP</th><th class="r">P/L</th><th></th></tr></thead><tbody>` +
     rows.map(([a, p]) => `<tr><td>${esc(a.name)}</td><td><b>${esc(p.symbol)}</b></td>
-      <td class="side-${p.side}">${p.side === "buy" ? "AL" : "SAT"}</td><td class="r num">${lot(p.volume)}</td>
+      <td class="side-${p.side}">${p.side === "buy" ? "BUY" : "SELL"}</td><td class="r num">${lot(p.volume)}</td>
       <td class="r num">${price(p.price_open)}</td><td class="r num">${price(p.price_current)}</td>
       <td class="r num">${price(p.sl)}</td><td class="r num">${price(p.tp)}</td><td class="r">${signed(p.profit)}</td>
-      <td class="r"><button class="btn small" data-act="close-pos" data-acc="${a.id}" data-ticket="${p.ticket}">Kapat</button></td></tr>`).join("") +
+      <td class="r"><button class="btn small" data-act="close-pos" data-acc="${a.id}" data-ticket="${p.ticket}">Close</button></td></tr>`).join("") +
     `</tbody></table>`);
 }
 
 function viewOrders() {
   const rows = [];
   for (const a of S.accounts) for (const o of a.orders) rows.push([a, o]);
-  put("toolbar", `<span class="muted">Tüm hesaplardaki bekleyen emirler</span>`);
-  if (!rows.length) return put("view", `<div class="empty"><h3>Bekleyen emir yok</h3><p>Terminalde verilen limit ve stop emirleri burada görünür; kopyalama bağlantıları bunları da hedef hesaplara taşır.</p></div>`);
-  put("view", `<table><thead><tr><th>Hesap</th><th>Sembol</th><th>Tür</th><th class="r">Lot</th><th class="r">Fiyat</th>
+  put("toolbar", `<span class="muted">Pending orders on all accounts</span>`);
+  if (!rows.length) return put("view", `<div class="empty"><h3>No pending orders</h3><p>Limit and stop orders placed in a terminal appear here; copy links carry them to the target accounts too.</p></div>`);
+  put("view", `<table><thead><tr><th>Account</th><th>Symbol</th><th>Type</th><th class="r">Lot</th><th class="r">Price</th>
     <th class="r">SL</th><th class="r">TP</th><th></th></tr></thead><tbody>` +
     rows.map(([a, o]) => `<tr><td>${esc(a.name)}</td><td><b>${esc(o.symbol)}</b></td>
       <td class="side-${o.otype.startsWith("buy") ? "buy" : "sell"}">${OTYPE[o.otype] || esc(o.otype)}</td>
       <td class="r num">${lot(o.volume)}</td><td class="r num">${price(o.price)}</td><td class="r num">${price(o.sl)}</td>
       <td class="r num">${price(o.tp)}</td>
-      <td class="r"><button class="btn small" data-act="cancel-order" data-acc="${a.id}" data-ticket="${o.ticket}">İptal</button></td></tr>`).join("") +
+      <td class="r"><button class="btn small" data-act="cancel-order" data-acc="${a.id}" data-ticket="${o.ticket}">Cancel</button></td></tr>`).join("") +
     `</tbody></table>`);
 }
 
 function linkDesc(l) {
   const v = +(+l.value).toFixed(4);
-  const parts = [l.mode === "fixed" ? `Sabit ${v} lot` : l.mode === "balance" ? `Bakiye oranı${v !== 1 ? " × " + v : ""}` : `Lot × ${v}`];
-  if (l.max_lot) parts.push(`en çok ${l.max_lot} lot`);
-  if (!l.copy_sltp) parts.push("SL/TP yok");
-  if (!l.copy_pending) parts.push("bekleyen emir yok");
-  if (l.symbols) parts.push("yalnızca " + l.symbols);
+  const parts = [l.mode === "fixed" ? `Fixed ${v} lot` : l.mode === "balance" ? `Balance ratio${v !== 1 ? " × " + v : ""}` : `Lot × ${v}`];
+  if (l.max_lot) parts.push(`max ${l.max_lot} lot`);
+  if (!l.copy_sltp) parts.push("no SL/TP");
+  if (!l.copy_pending) parts.push("no pending orders");
+  if (l.symbols) parts.push("only " + l.symbols);
   return parts.join(" · ");
 }
 function viewLinks() {
-  put("toolbar", `<span class="muted">Kaynak hesapta açılan her işlem hedef hesapta otomatik açılır</span><span class="grow"></span>
-    ${S.accounts.length > 1 ? `<button class="btn small primary" data-act="add-link">+ Bağlantı ekle</button>` : ""}`);
-  if (!S.links.length) return put("view", `<div class="empty"><h3>Kopyalama bağlantısı yok</h3>
-    <p>${S.accounts.length > 1 ? "Bir kaynak ve bir hedef hesap seçin; kaynakta açılan, değiştirilen ve kapatılan işlemler hedefte de uygulanır." : "Kopyalama için en az iki hesap ekleyin."}</p>
-    ${S.accounts.length > 1 ? `<button class="btn primary" data-act="add-link">+ Bağlantı ekle</button>` : ""}</div>`);
+  put("toolbar", `<span class="muted">Every trade opened on the source account is opened on the target automatically</span><span class="grow"></span>
+    ${S.accounts.length > 1 ? `<button class="btn small primary" data-act="add-link">+ Add link</button>` : ""}`);
+  if (!S.links.length) return put("view", `<div class="empty"><h3>No copy links</h3>
+    <p>${S.accounts.length > 1 ? "Pick a source and a target account; trades opened, modified and closed on the source are mirrored on the target." : "Add at least two accounts to copy trades."}</p>
+    ${S.accounts.length > 1 ? `<button class="btn primary" data-act="add-link">+ Add link</button>` : ""}</div>`);
   put("view", S.links.map(l => `<div class="link ${l.enabled ? "" : "off"}">
-      <label class="switch" title="${l.enabled ? "Duraklat" : "Etkinleştir"}"><input type="checkbox" data-act="toggle-link" data-id="${l.id}" ${l.enabled ? "checked" : ""}><span></span></label>
+      <label class="switch" title="${l.enabled ? "Pause" : "Enable"}"><input type="checkbox" data-act="toggle-link" data-id="${l.id}" ${l.enabled ? "checked" : ""}><span></span></label>
       <div class="route"><b>${esc(accName(l.source))}</b><span class="arrow">➜</span><b>${esc(accName(l.target))}</b></div>
       <div class="desc">${esc(linkDesc(l))}</div>
-      <span class="pill ${l.open ? "ok" : ""}">${l.open} açık kopya</span>
-      <button class="btn small" data-act="edit-link" data-id="${l.id}">Düzenle</button>
-      <button class="btn small danger" data-act="del-link" data-id="${l.id}">Sil</button></div>`).join(""));
+      <span class="pill ${l.open ? "ok" : ""}">${l.open} open</span>
+      <button class="btn small" data-act="edit-link" data-id="${l.id}">Edit</button>
+      <button class="btn small danger" data-act="del-link" data-id="${l.id}">Delete</button></div>`).join(""));
 }
 
 function viewLog() {
-  put("toolbar", `<span class="muted">Son olaylar</span><span class="grow"></span>
-    ${logs.length ? `<button class="btn small" data-act="clear-log">Temizle</button>` : ""}`);
-  if (!logs.length) return put("view", `<div class="empty"><h3>Günlük boş</h3><p>Kopyalanan işlemler, hatalar ve bağlantı olayları burada listelenir.</p></div>`);
+  put("toolbar", `<span class="muted">Recent events</span><span class="grow"></span>
+    ${logs.length ? `<button class="btn small" data-act="clear-log">Clear</button>` : ""}`);
+  if (!logs.length) return put("view", `<div class="empty"><h3>The log is empty</h3><p>Copied trades, errors and connection events are listed here.</p></div>`);
   put("view", logs.slice().reverse().map(x => `<div class="logrow ${x.level}">
-    <time>${new Date(x.t * 1000).toLocaleTimeString("tr-TR")}</time><span>${esc(x.text)}</span></div>`).join(""));
+    <time>${new Date(x.t * 1000).toLocaleTimeString("en-US")}</time><span>${esc(x.text)}</span></div>`).join(""));
 }
 
 // ------------------------------------------------------------------ dialogs
@@ -538,7 +538,7 @@ function closeDialog() { $("#modal").classList.remove("show"); $("#dialog").inne
 function confirmDialog(title, text, okLabel, danger) {
   return new Promise(res => {
     openDialog(`<h3>${esc(title)}</h3><p class="lead">${esc(text)}</p><div class="actions">
-      <button class="btn" id="c-no">Vazgeç</button><button class="btn ${danger ? "sell" : "primary"}" id="c-yes">${esc(okLabel)}</button></div>`);
+      <button class="btn" id="c-no">Cancel</button><button class="btn ${danger ? "sell" : "primary"}" id="c-yes">${esc(okLabel)}</button></div>`);
     $("#c-no").onclick = () => { closeDialog(); res(false); };
     $("#c-yes").onclick = () => { closeDialog(); res(true); };
     $("#c-yes").focus();
@@ -558,34 +558,34 @@ async function accountDialog(id) {
     const list = [...new Set(all)];
     $("#srvlist").innerHTML = list.map(s => `<option value="${esc(s)}">`).join("");
     $("#f-srvhint").textContent = list.length
-      ? "Listeden seçin veya yazın. Liste, MT5 kurulumlarınızda daha önce bağlanılan sunuculardan gelir."
-      : "Sunucu adını MT5'te Dosya › Hesaba giriş penceresinde yazdığı gibi girin.";
+      ? "Pick from the list or type. The list comes from servers your MT5 installations have connected to before."
+      : "Enter the server name exactly as shown in MT5 under File › Login to Trade Account.";
   };
   const draw = () => {
     const mt5 = type === "mt5";
-    openDialog(`<h3>${a ? "Terminali düzenle" : "Terminal ekle"}</h3>
-      <p class="lead">${mt5 ? "Terminal bu pencerenin içinde açılır. Giriş bilgilerini boş bırakırsanız terminal boş açılır ve hesabı kendi penceresinden seçersiniz (Dosya › Hesap aç: broker araması oradadır)." : "Deneme amaçlı sanal hesap; gerçek bir broker'a bağlanmaz ve terminal penceresi yoktur."}</p>
-      ${S.sim && !a ? `<div class="row"><div class="seg"><button data-type="mt5" class="${mt5 ? "on" : ""}">MT5 hesabı</button><button data-type="sim" class="${mt5 ? "" : "on"}">Simülasyon</button></div></div>` : ""}
-      <label class="row"><span>Görünen ad (isteğe bağlı)</span><input type="text" id="f-name" value="${esc(a ? a.name : "")}" placeholder="Örn. Ana hesap"></label>
+    openDialog(`<h3>${a ? "Edit terminal" : "Add terminal"}</h3>
+      <p class="lead">${mt5 ? "The terminal opens inside this window. Leave the login details empty to open a blank terminal and choose the account in the terminal itself (File › Open an Account has the broker search)." : "A simulated account for trying things out; it does not connect to a real broker and has no terminal window."}</p>
+      ${S.sim && !a ? `<div class="row"><div class="seg"><button data-type="mt5" class="${mt5 ? "on" : ""}">MT5 account</button><button data-type="sim" class="${mt5 ? "" : "on"}">Simulation</button></div></div>` : ""}
+      <label class="row"><span>Display name (optional)</span><input type="text" id="f-name" value="${esc(a ? a.name : "")}" placeholder="e.g. Main account"></label>
       ${mt5 ? `
       <div class="row2">
-        <label class="row"><span>Hesap numarası (isteğe bağlı)</span><input type="text" id="f-login" value="${esc(a ? a.login : "")}" inputmode="numeric"></label>
-        <label class="row"><span>Şifre</span><input type="password" id="f-pass" placeholder="${a && a.login ? "değiştirmek için yazın" : "ana (işlem) şifresi"}"></label>
+        <label class="row"><span>Login (optional)</span><input type="text" id="f-login" value="${esc(a ? a.login : "")}" inputmode="numeric"></label>
+        <label class="row"><span>Password</span><input type="password" id="f-pass" placeholder="${a && a.login ? "type to change" : "master (trading) password"}"></label>
       </div>
-      <label class="row"><span>MetaTrader 5 kurulumu</span><select id="f-base">${installs.map(i =>
+      <label class="row"><span>MetaTrader 5 installation</span><select id="f-base">${installs.map(i =>
         `<option value="${esc(i.path)}" ${a && a.base_path === i.path ? "selected" : ""}>${esc(i.name)} — ${esc(i.path)}</option>`).join("")}</select>
-        <div class="hint">${installs.length ? "Terminal bu kurulumdan kopyalanır. Broker'ınızın kendi MT5 kurulumu varsa onu seçin." : "Bu bilgisayarda MT5 bulunamadı. Önce broker'ınızdan MetaTrader 5'i kurun."}</div></label>
-      <label class="row"><span>Sunucu</span><input type="text" id="f-server" list="srvlist" value="${esc(a ? a.server : "")}" placeholder="Sunucu seçin veya yazın" autocomplete="off">
+        <div class="hint">${installs.length ? "The terminal is cloned from this installation. If your broker has its own MT5 installer, pick that one." : "MT5 was not found on this PC. Install MetaTrader 5 from your broker first."}</div></label>
+      <label class="row"><span>Server</span><input type="text" id="f-server" list="srvlist" value="${esc(a ? a.server : "")}" placeholder="Pick or type a server" autocomplete="off">
         <datalist id="srvlist"></datalist><div class="hint" id="f-srvhint"></div></label>
-      <label class="check"><input type="checkbox" id="f-shared" ${a && a.shared_ea ? "checked" : ""}> EA ve göstergeleri ortak klasörden kullan</label>
-      <div class="hint">Kapalıyken (önerilen) bu terminalin kendi EA klasörü olur ve diğerlerinden bağımsız çalışır. Açıkken bu seçeneği kullanan bütün terminaller aynı EA dosyalarını görür.</div>` : `
+      <label class="check"><input type="checkbox" id="f-shared" ${a && a.shared_ea ? "checked" : ""}> Use the shared folder for EAs and indicators</label>
+      <div class="hint">When off (recommended) this terminal has its own EA folder and runs independently of the others. When on, every terminal using this option sees the same EA files.</div>` : `
       <div class="row2">
-        <label class="row"><span>Başlangıç bakiyesi</span><input type="text" id="f-bal" value="10000"></label>
-        <label class="row"><span>Sembol eki (isteğe bağlı)</span><input type="text" id="f-suf" placeholder="Örn. .m"></label>
+        <label class="row"><span>Starting balance</span><input type="text" id="f-bal" value="10000"></label>
+        <label class="row"><span>Symbol suffix (optional)</span><input type="text" id="f-suf" placeholder="e.g. .m"></label>
       </div>`}
       <div class="formerr" id="f-err"></div>
-      <div class="hint" style="margin-top:8px">${mt5 ? "Şifre yalnızca bu bilgisayarda, Windows tarafından şifrelenerek saklanır. Terminalin içinden başka bir hesaba geçerseniz terminal o hesapla açılmaya devam eder." : ""}</div>
-      <div class="actions"><button class="btn" id="f-cancel">Vazgeç</button><button class="btn primary" id="f-ok">${a ? "Kaydet" : "Terminali aç"}</button></div>`);
+      <div class="hint" style="margin-top:8px">${mt5 ? "The password is stored only on this PC, encrypted by Windows. If you switch to another account inside the terminal, it keeps opening with that account." : ""}</div>
+      <div class="actions"><button class="btn" id="f-cancel">Cancel</button><button class="btn primary" id="f-ok">${a ? "Save" : "Open terminal"}</button></div>`);
     document.querySelectorAll("#dialog [data-type]").forEach(b => b.onclick = () => { type = b.dataset.type; draw(); });
     if (mt5) { fillServers(); $("#f-base").onchange = fillServers; }
     $("#f-cancel").onclick = closeDialog;
@@ -609,38 +609,38 @@ function linkDialog(id) {
   const opts = sel => S.accounts.map(a => `<option value="${a.id}" ${a.id === sel ? "selected" : ""}>${esc(a.name)} (${esc(accLogin(a))})</option>`).join("");
   const mapText = Object.entries(d.symbol_map || {}).map(([k, v]) => `${k}=${v}`).join("\n");
   const first = S.accounts[0] && S.accounts[0].id, second = S.accounts[1] && S.accounts[1].id;
-  openDialog(`<h3>${l ? "Bağlantıyı düzenle" : "Kopyalama bağlantısı"}</h3>
-    <p class="lead">Kaynak hesaptaki yeni işlemler hedef hesaba kopyalanır. Bağlantı kurulmadan önce açılmış işlemlere dokunulmaz.</p>
+  openDialog(`<h3>${l ? "Edit link" : "Copy link"}</h3>
+    <p class="lead">New trades on the source account are copied to the target. Trades opened before the link existed are left alone.</p>
     <div class="row2">
-      <label class="row"><span>Kaynak hesap</span><select id="l-src">${opts(l ? l.source : first)}</select></label>
-      <label class="row"><span>Hedef hesap</span><select id="l-dst">${opts(l ? l.target : second)}</select></label>
+      <label class="row"><span>Source account</span><select id="l-src">${opts(l ? l.source : first)}</select></label>
+      <label class="row"><span>Target account</span><select id="l-dst">${opts(l ? l.target : second)}</select></label>
     </div>
-    <div class="row"><span>Lot hesabı</span><div class="seg" id="l-mode">
-      <button data-mode="multiplier">Çarpan</button><button data-mode="balance">Bakiye oranı</button><button data-mode="fixed">Sabit lot</button></div></div>
+    <div class="row"><span>Lot sizing</span><div class="seg" id="l-mode">
+      <button data-mode="multiplier">Multiplier</button><button data-mode="balance">Balance ratio</button><button data-mode="fixed">Fixed lot</button></div></div>
     <label class="row"><span id="l-vlabel"></span><input type="text" id="l-value" value="${esc(d.value)}" inputmode="decimal"><div class="hint" id="l-vhint"></div></label>
-    <label class="check row"><input type="checkbox" id="l-sltp" ${d.copy_sltp ? "checked" : ""}> Zarar durdur ve kâr al seviyelerini kopyala</label>
-    <label class="check row"><input type="checkbox" id="l-pend" ${d.copy_pending ? "checked" : ""}> Bekleyen emirleri kopyala</label>
-    <details ${l && (l.max_lot || l.min_equity || l.max_dev_points || l.symbols || mapText || !l.force_min) ? "open" : ""}><summary>Gelişmiş ayarlar</summary>
+    <label class="check row"><input type="checkbox" id="l-sltp" ${d.copy_sltp ? "checked" : ""}> Copy stop loss and take profit levels</label>
+    <label class="check row"><input type="checkbox" id="l-pend" ${d.copy_pending ? "checked" : ""}> Copy pending orders</label>
+    <details ${l && (l.max_lot || l.min_equity || l.max_dev_points || l.symbols || mapText || !l.force_min) ? "open" : ""}><summary>Advanced settings</summary>
       <div class="row2">
-        <label class="row"><span>En yüksek lot (0 = sınırsız)</span><input type="text" id="l-max" value="${esc(d.max_lot || 0)}"></label>
-        <label class="row"><span>Hedef varlık alt sınırı (0 = yok)</span><input type="text" id="l-eq" value="${esc(d.min_equity || 0)}"></label>
+        <label class="row"><span>Max lot (0 = no limit)</span><input type="text" id="l-max" value="${esc(d.max_lot || 0)}"></label>
+        <label class="row"><span>Minimum target equity (0 = off)</span><input type="text" id="l-eq" value="${esc(d.min_equity || 0)}"></label>
       </div>
-      <label class="row"><span>En yüksek fiyat sapması, puan (0 = kontrol yok)</span><input type="text" id="l-dev" value="${esc(d.max_dev_points || 0)}">
-        <div class="hint">Hedefteki fiyat kaynağın açılış fiyatından bundan fazla uzaklaşmışsa işlem kopyalanmaz.</div></label>
-      <label class="check row"><input type="checkbox" id="l-min" ${d.force_min ? "checked" : ""}> Hesaplanan lot çok küçükse en küçük lotla aç</label>
-      <label class="row"><span>Yalnızca şu semboller (boş = hepsi)</span><input type="text" id="l-syms" value="${esc(d.symbols || "")}" placeholder="EURUSD, XAUUSD"></label>
-      <label class="row"><span>Sembol eşleştirme (her satıra bir tane)</span><textarea id="l-map" rows="3" placeholder="GOLD=XAUUSD">${esc(mapText)}</textarea>
-        <div class="hint">EURUSD ile EURUSD.m gibi ek farkları kendiliğinden eşleşir; yalnızca adı tamamen farklı olanları yazın.</div></label>
+      <label class="row"><span>Max price deviation, points (0 = off)</span><input type="text" id="l-dev" value="${esc(d.max_dev_points || 0)}">
+        <div class="hint">The trade is not copied if the target's price has moved further than this from the source's open price.</div></label>
+      <label class="check row"><input type="checkbox" id="l-min" ${d.force_min ? "checked" : ""}> Use the minimum lot when the calculated lot is too small</label>
+      <label class="row"><span>Only these symbols (empty = all)</span><input type="text" id="l-syms" value="${esc(d.symbols || "")}" placeholder="EURUSD, XAUUSD"></label>
+      <label class="row"><span>Symbol mapping (one per line)</span><textarea id="l-map" rows="3" placeholder="GOLD=XAUUSD">${esc(mapText)}</textarea>
+        <div class="hint">Suffix differences such as EURUSD vs EURUSD.m are matched automatically; list only names that are completely different.</div></label>
     </details>
     <div class="formerr" id="l-err"></div>
-    <div class="actions"><button class="btn" id="l-cancel">Vazgeç</button><button class="btn primary" id="l-ok">${l ? "Kaydet" : "Bağlantıyı kur"}</button></div>`);
+    <div class="actions"><button class="btn" id="l-cancel">Cancel</button><button class="btn primary" id="l-ok">${l ? "Save" : "Create link"}</button></div>`);
   const setMode = m => {
     mode = m;
     document.querySelectorAll("#l-mode button").forEach(b => b.classList.toggle("on", b.dataset.mode === m));
-    $("#l-vlabel").textContent = m === "fixed" ? "Lot" : "Çarpan";
-    $("#l-vhint").textContent = m === "fixed" ? "Kaynak kaç lot açarsa açsın hedefte bu lot açılır."
-      : m === "balance" ? "Lot, hedef ve kaynak varlıklarının oranına göre ölçeklenir; çarpan 1 ise tam orantılı."
-      : "Hedef lot = kaynak lot × çarpan. 1 aynı lot, 0.5 yarısı, 2 iki katı.";
+    $("#l-vlabel").textContent = m === "fixed" ? "Lot" : "Multiplier";
+    $("#l-vhint").textContent = m === "fixed" ? "The target opens this lot no matter what the source opens."
+      : m === "balance" ? "The lot is scaled by the ratio of target to source equity; with multiplier 1 it is fully proportional."
+      : "Target lot = source lot × multiplier. 1 is the same lot, 0.5 half, 2 double.";
   };
   document.querySelectorAll("#l-mode button").forEach(b => b.onclick = () => setMode(b.dataset.mode));
   setMode(mode);
@@ -658,12 +658,12 @@ function linkDialog(id) {
 function accountMenu(btn, id) {
   const a = S.accounts.find(x => x.id === id);
   const m = $("#menu");
-  m.innerHTML = `<button data-act="edit-account" data-id="${id}">Düzenle</button>
-    <button data-act="show-acc" data-id="${id}">Terminalini göster</button>
-    <button data-act="reconnect" data-id="${id}">Yeniden bağlan</button>
-    ${a.type === "mt5" ? `<button data-act="ea-folder" data-id="${id}">EA klasörünü aç${a.shared_ea ? " (ortak)" : ""}</button>` : ""}
-    ${a.positions.length ? `<button data-act="close-acc" data-id="${id}">Pozisyonlarını kapat</button>` : ""}
-    <button class="danger" data-act="del-account" data-id="${id}">Hesabı kaldır</button>`;
+  m.innerHTML = `<button data-act="edit-account" data-id="${id}">Edit</button>
+    <button data-act="show-acc" data-id="${id}">Show terminal</button>
+    <button data-act="reconnect" data-id="${id}">Reconnect</button>
+    ${a.type === "mt5" ? `<button data-act="ea-folder" data-id="${id}">Open EA folder${a.shared_ea ? " (shared)" : ""}</button>` : ""}
+    ${a.positions.length ? `<button data-act="close-acc" data-id="${id}">Close its positions</button>` : ""}
+    <button class="danger" data-act="del-account" data-id="${id}">Remove terminal</button>`;
   m.style.display = "block";
   const r = btn.getBoundingClientRect();
   m.style.left = Math.max(8, r.right - m.offsetWidth) + "px";  // stays inside the sidebar
@@ -674,13 +674,13 @@ function accountMenu(btn, id) {
 async function sendOrder(side) {
   const ids = [...selected];
   const sym = $("#o-sym").value.trim(), vol = $("#o-vol").value.trim();
-  if (!ids.length) return toast("Önce soldan en az bir hesap seçin", true);
-  if (!sym) { $("#o-sym").focus(); return toast("Sembol girin", true); }
-  const label = side === "buy" ? "AL" : "SAT";
+  if (!ids.length) return toast("Select at least one account on the left first", true);
+  if (!sym) { $("#o-sym").focus(); return toast("Enter a symbol", true); }
+  const label = side === "buy" ? "BUY" : "SELL";
   if (!await confirmDialog(`${sym.toUpperCase()} ${label} — ${vol} lot`,
-      `Emir piyasa fiyatından ${ids.length} hesaba gönderilecek: ${ids.map(accName).join(", ")}.`, `${label} emrini gönder`, side === "sell")) return;
+      `A market order will be sent to ${ids.length} account(s): ${ids.map(accName).join(", ")}.`, `Send ${label} order`, side === "sell")) return;
   const r = await act("order", {accounts: ids, symbol: sym, side, volume: vol, sl: $("#o-sl").value, tp: $("#o-tp").value});
-  if (r) toast(r.sent === r.total ? `Emir ${r.sent} hesaba gönderildi` : `${r.sent} / ${r.total} hesaba gönderildi; ayrıntı Günlük'te`, r.sent !== r.total);
+  if (r) toast(r.sent === r.total ? `Order sent to ${r.sent} account(s)` : `Sent to ${r.sent} of ${r.total} accounts; see the Log`, r.sent !== r.total);
 }
 
 const actions = {
@@ -690,24 +690,24 @@ const actions = {
   "select": el => { el.checked ? selected.add(el.dataset.id) : selected.delete(el.dataset.id); render(); loadSymbols(); },
   "select-all": () => { if (selected.size === S.accounts.length) selected.clear(); else S.accounts.forEach(a => selected.add(a.id)); render(); loadSymbols(); },
   "menu": (el, ev) => { ev.stopPropagation(); accountMenu(el, el.dataset.id); },
-  "reconnect": el => act("reconnect", {id: el.dataset.id}, "Yeniden bağlanılıyor"),
+  "reconnect": el => act("reconnect", {id: el.dataset.id}, "Reconnecting"),
   "toggle-sidebar": () => { sidebar = !sidebar; render(); api("set_ui", {sidebar}).catch(() => {}); },
-  "ea-folder": el => act("open_ea_folder", {id: el.dataset.id}, "EA klasörü açıldı; dosya ekleyince terminalde Navigator › Yenile deyin"),
+  "ea-folder": el => act("open_ea_folder", {id: el.dataset.id}, "EA folder opened; after adding files use Navigator › Refresh in the terminal"),
   "layout": el => { layoutN = +el.dataset.n; render(); },
   "show-acc": el => { const id = el.dataset.id; shown = [id, ...shown.filter(x => x !== id)].slice(0, layoutN); tab = "terminals"; render(); },
   "del-account": async el => {
     const a = S.accounts.find(x => x.id === el.dataset.id);
-    if (await confirmDialog("Hesap kaldırılsın mı?", `"${a.name}" ve bu hesabın kopyalama bağlantıları kaldırılacak. Açık pozisyonlar kapatılmaz; broker'da açık kalır.`, "Kaldır", true))
+    if (await confirmDialog("Remove this terminal?", `"${a.name}" and its copy links will be removed. Open positions are not closed; they stay open at the broker.`, "Remove", true))
       act("remove_account", {id: a.id});
   },
   "close-acc": async el => {
     const a = S.accounts.find(x => x.id === el.dataset.id);
-    if (await confirmDialog("Pozisyonlar kapatılsın mı?", `"${a.name}" hesabındaki ${a.positions.length} pozisyon piyasa fiyatından kapatılacak.`, "Kapat", true))
+    if (await confirmDialog("Close positions?", `${a.positions.length} position(s) on "${a.name}" will be closed at market.`, "Close", true))
       act("close_all", {accounts: [a.id]});
   },
   "close-all": async () => {
     const n = S.accounts.reduce((t, a) => t + a.positions.length, 0);
-    if (await confirmDialog("Tüm pozisyonlar kapatılsın mı?", `Bütün hesaplardaki ${n} pozisyon piyasa fiyatından kapatılacak.`, "Tümünü kapat", true))
+    if (await confirmDialog("Close all positions?", `${n} position(s) on all accounts will be closed at market.`, "Close all", true))
       act("close_all", {});
   },
   "close-pos": el => act("close_position", {account: el.dataset.acc, ticket: el.dataset.ticket}),
@@ -718,11 +718,11 @@ const actions = {
   "toggle-link": el => act("toggle_link", {id: el.dataset.id, enabled: el.checked}),
   "del-link": async el => {
     const l = S.links.find(x => x.id === el.dataset.id);
-    if (await confirmDialog("Bağlantı silinsin mi?", `${accName(l.source)} → ${accName(l.target)} kopyalaması duracak. Hedefte açık kalan kopyalar kapatılmaz.`, "Sil", true))
+    if (await confirmDialog("Delete this link?", `Copying ${accName(l.source)} → ${accName(l.target)} will stop. Copies still open on the target are not closed.`, "Delete", true))
       act("remove_link", {id: l.id});
   },
   "toggle-copy": async () => {
-    if (S.copy_enabled && !await confirmDialog("Kopyalama durdurulsun mu?", "Tüm bağlantılar duraklatılır. Açık pozisyonlar olduğu gibi kalır.", "Durdur", true)) return;
+    if (S.copy_enabled && !await confirmDialog("Pause copying?", "All links are paused. Open positions stay as they are.", "Pause", true)) return;
     act("set_copy", {enabled: !S.copy_enabled});
   },
   "clear-log": async () => { await act("clear_logs"); logs = []; render(); },

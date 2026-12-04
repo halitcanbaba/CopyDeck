@@ -56,13 +56,13 @@ def worker_main(cfg, cmd_q, evt_q):
                 return "stop"
             if cmd["kind"] == "reconnect":
                 return "retry"
-            reject(cmd, "Hesap bağlı değil")
+            reject(cmd, "Account is not connected")
         return "timeout"
 
     while not stop:
         fatal = False
         try:
-            status("starting", "Bağlanıyor…")
+            status("starting", "Connecting…")
             driver.connect()
             if getattr(driver, "login_applied", False):
                 driver.login_applied = False
@@ -87,7 +87,7 @@ def worker_main(cfg, cmd_q, evt_q):
                         except DriverError as e:
                             res = {"ok": False, "error": str(e)}
                         except Exception as e:  # never let one order kill us
-                            res = {"ok": False, "error": f"beklenmeyen hata: {e}"}
+                            res = {"ok": False, "error": f"unexpected error: {e}"}
                         results.append((cmd.get("id"), res))
                     try:
                         cmd = cmd_q.get_nowait()
@@ -109,7 +109,7 @@ def worker_main(cfg, cmd_q, evt_q):
             fatal = e.fatal
             status("error", str(e))
         except Exception as e:
-            status("error", f"Beklenmeyen hata: {e}")
+            status("error", f"Unexpected error: {e}")
             traceback.print_exc()
         finally:
             driver.disconnect()

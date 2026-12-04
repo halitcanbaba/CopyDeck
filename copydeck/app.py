@@ -28,7 +28,7 @@ def _num(value, default=0.0):
         return float(str(value).replace(",", ".")) if value not in (None, "") \
             else default
     except ValueError:
-        raise ApiError(f"Geçersiz sayı: {value}")
+        raise ApiError(f"Invalid number: {value}")
 
 
 class App:
@@ -59,7 +59,7 @@ class App:
             self.copier.load_state(store.load_json("state.json", {}))
             for acc in self.cfg["accounts"]:
                 self._spawn(acc)
-        self.log("info", f"CopyDeck {VERSION} başlatıldı")
+        self.log("info", f"CopyDeck {VERSION} started")
         threading.Thread(target=self._loop, daemon=True).start()
 
     def shutdown(self):
@@ -108,7 +108,7 @@ class App:
                 acc["id"], os.path.join(acc["inst_dir"], terminals.EXE))
         self.rt[acc["id"]] = {
             "cfg": acc, "proc": proc, "cmd_q": cmd_q, "online": False,
-            "status": {"state": "starting", "text": "Başlatılıyor…"},
+            "status": {"state": "starting", "text": "Starting…"},
             "snap": None, "symbols": [], "symset": frozenset(),
             "stopping": False, "spawned": time.time()}
 
@@ -119,7 +119,7 @@ class App:
         rt["stopping"] = True
         self.dock.release(acc_id)
         rt["cmd_q"].put({"kind": "stop"})
-        self._fail_callbacks(acc_id, "Hesap durduruldu")
+        self._fail_callbacks(acc_id, "Account stopped")
 
         def reap():
             rt["proc"].join(20)
@@ -148,7 +148,7 @@ class App:
                     try:
                         self._handle(ev)
                     except Exception as e:  # keep the loop alive
-                        self.log("error", f"İç hata: {e!r}")
+                        self.log("error", f"Internal error: {e!r}")
                 self._tick()
 
     def _handle(self, ev):
@@ -168,9 +168,9 @@ class App:
             if last != login:
                 if last is not None:
                     self.copier.forget(acc)
-                    self.log("warn", f"{self._name(acc)}: terminalde hesap "
-                                     f"değişti ({last} → {login}); bu terminalin "
-                                     f"önceki kopyaları takipten çıkarıldı")
+                    self.log("warn", f"{self._name(acc)}: account changed in the "
+                                     f"terminal ({last} → {login}); its earlier "
+                                     f"copies are no longer tracked")
                 rt["cfg"]["last_login"] = login
                 self._save_cfg()
             rt["snap"], rt["online"] = ev["data"], True
@@ -186,30 +186,30 @@ class App:
             rt["status"] = {"state": ev["state"], "text": ev.get("text", "")}
             if ev["state"] == "connected":
                 self.copier.unprime(acc)
-                self.log("info", f"{self._name(acc)}: bağlandı")
+                self.log("info", f"{self._name(acc)}: connected")
             else:
                 rt["online"] = False
                 if ev["state"] == "error" and old != rt["status"]:
                     self.log("error", f"{self._name(acc)}: {ev.get('text')}")
-                    self._fail_callbacks(acc, "Hesap bağlantısı koptu")
+                    self._fail_callbacks(acc, "Account connection lost")
 
     def _tick(self):
         now = time.time()
         for cid, (acc, cb, deadline) in list(self.callbacks.items()):
             if now > deadline:
                 del self.callbacks[cid]
-                cb({"ok": False, "error": "zaman aşımı (terminal yanıt vermedi)"})
+                cb({"ok": False, "error": "timed out (the terminal did not respond)"})
         for acc_id, rt in list(self.rt.items()):
             if rt["stopping"] or rt["proc"].is_alive():
                 continue
             # The worker died on its own: report, then bring it back.
             rt["online"] = False
-            self._fail_callbacks(acc_id, "Hesap süreci kapandı")
+            self._fail_callbacks(acc_id, "Account process ended")
             if rt["status"]["state"] != "error":
                 rt["status"] = {"state": "error",
-                                "text": "Bağlantı süreci beklenmedik şekilde kapandı"}
-                self.log("error", f"{self._name(acc_id)}: bağlantı süreci kapandı, "
-                                  f"yeniden başlatılacak")
+                                "text": "The connection process ended unexpectedly"}
+                self.log("error", f"{self._name(acc_id)}: connection process ended, "
+                                  f"restarting")
             if now - rt["spawned"] > 15:
                 self._spawn(rt["cfg"])
         self._save_state()
@@ -254,7 +254,7 @@ class App:
             # Deliver the failure through the queue so callbacks never run
             # in the middle of the caller's own bookkeeping.
             self.evt_q.put({"acc": acc_id, "kind": "result", "id": cid,
-                            "res": {"ok": False, "error": "Hesap bağlı değil"}})
+                            "res": {"ok": False, "error": "Account is not connected"}})
             return
         rt["cmd_q"].put(dict(cmd, id=cid))
 
@@ -270,7 +270,7 @@ class App:
     def _acc(self, acc_id):
         rt = self.rt.get(acc_id)
         if not rt:
-            raise ApiError("Hesap bulunamadı")
+            raise ApiError("Account not found")
         return rt
 
     # ------------------------------------------------------------ API: read
@@ -322,10 +322,10 @@ class App:
         with self.lock:
             acc = self._acc(args["id"])["cfg"]
         if acc.get("type") == "sim":
-            raise ApiError("Simülasyon hesabının terminali yok")
+            raise ApiError("Simulated accounts have no terminal")
         path = os.path.join(acc["inst_dir"], "MQL5")
         if not os.path.isdir(path):
-            raise ApiError("Terminal klasörü henüz hazır değil; ilk bağlantıyı bekleyin")
+            raise ApiError("The terminal folder is not ready yet; wait for the first connection")
         os.startfile(path)
         return {}
 
@@ -360,7 +360,7 @@ class App:
                              if a["id"] == acc_id), None) if acc_id else None
             kind = (existing or args).get("type", "mt5")
             if kind == "sim" and not self.sim:
-                raise ApiError("Simülasyon hesabı bu modda kullanılamaz")
+                raise ApiError("Simulated accounts are not available in this mode")
             acc = dict(existing or {"id": uuid.uuid4().hex[:8], "type": kind})
             acc["name"] = (args.get("name") or "").strip()
             if kind == "sim":
@@ -374,18 +374,18 @@ class App:
                 password = args.get("password") or ""
                 base = (args.get("base_path") or "").strip()
                 if not os.path.isfile(os.path.join(base, terminals.EXE)):
-                    raise ApiError("Seçilen klasörde MetaTrader 5 bulunamadı")
+                    raise ApiError("MetaTrader 5 was not found in the selected folder")
                 if login or server or password:
                     # Login details are optional, but not half-filled.
                     if not login.isdigit():
-                        raise ApiError("Hesap numarası yalnızca rakamlardan oluşmalı")
+                        raise ApiError("The login must contain digits only")
                     if not server:
-                        raise ApiError("Sunucu adı gerekli")
+                        raise ApiError("A server name is required")
                     if not password and not (
                             acc.get("password_enc")
                             and str(acc.get("login")) == login
                             and acc.get("server", "").lower() == server.lower()):
-                        raise ApiError("Şifre gerekli")
+                        raise ApiError("A password is required")
                 changed = bool(password) or str(acc.get("login") or "") != login \
                     or (acc.get("server") or "").lower() != server.lower()
                 if password:
@@ -405,10 +405,10 @@ class App:
             if existing:
                 self.cfg["accounts"][self.cfg["accounts"].index(existing)] = acc
                 self._stop(acc["id"])
-                self.log("info", f"{acc['name']}: hesap güncellendi")
+                self.log("info", f"{acc['name']}: terminal updated")
             else:
                 self.cfg["accounts"].append(acc)
-                self.log("info", f"{acc['name']}: hesap eklendi")
+                self.log("info", f"{acc['name']}: terminal added")
             self._save_cfg()
             pending = existing is not None
         if pending:
@@ -437,7 +437,7 @@ class App:
                                     if a["id"] != args["id"]]
             self._save_cfg()
             self._stop(args["id"], remove_dir=rt["cfg"].get("type") != "sim")
-            self.log("info", f"{name}: hesap kaldırıldı")
+            self.log("info", f"{name}: terminal removed")
         return {}
 
     def api_reconnect(self, args):
@@ -465,22 +465,22 @@ class App:
                             None) if lid else None
             source, target = args.get("source"), args.get("target")
             if source not in self.rt or target not in self.rt:
-                raise ApiError("Kaynak ve hedef hesap seçin")
+                raise ApiError("Pick a source and a target account")
             if source == target:
-                raise ApiError("Kaynak ve hedef aynı hesap olamaz")
+                raise ApiError("Source and target cannot be the same account")
             for l in self.cfg["links"]:
                 if l is not existing and l["source"] == source \
                         and l["target"] == target:
-                    raise ApiError("Bu iki hesap arasında zaten bir bağlantı var")
+                    raise ApiError("These two accounts are already linked")
             if self.copier.would_cycle(source, target, ignore=lid):
-                raise ApiError("Bu bağlantı döngü oluşturur: işlemler kaynağa "
-                               "geri kopyalanır")
+                raise ApiError("This link would create a loop: trades would be "
+                               "copied back to the source")
             mode = args.get("mode", "multiplier")
             if mode not in ("multiplier", "balance", "fixed"):
-                raise ApiError("Geçersiz lot modu")
+                raise ApiError("Invalid lot mode")
             value = _num(args.get("value"), 1.0)
             if value <= 0:
-                raise ApiError("Lot değeri sıfırdan büyük olmalı")
+                raise ApiError("The lot value must be greater than zero")
             symbol_map = {}
             for line in str(args.get("symbol_map_text") or "").splitlines():
                 if "=" in line:
@@ -504,7 +504,7 @@ class App:
                 self.cfg["links"][self.cfg["links"].index(existing)] = link
             else:
                 self.cfg["links"].append(link)
-                self.log("info", f"Bağlantı eklendi: {self._name(source)} → "
+                self.log("info", f"Link added: {self._name(source)} → "
                                  f"{self._name(target)}")
             self.copier.set_link(link)
             self._save_cfg()
@@ -515,7 +515,7 @@ class App:
             link = next((l for l in self.cfg["links"] if l["id"] == args["id"]),
                         None)
             if not link:
-                raise ApiError("Bağlantı bulunamadı")
+                raise ApiError("Link not found")
             new = dict(link, enabled=bool(args["enabled"]))
             self.cfg["links"][self.cfg["links"].index(link)] = new
             self.copier.set_link(new)
@@ -538,7 +538,7 @@ class App:
             self.copier.enabled = on
             self.cfg["copy_enabled"] = on
             self._save_cfg()
-            self.log("info", "Kopyalama açıldı" if on else "Kopyalama durduruldu")
+            self.log("info", "Copying turned on" if on else "Copying paused")
         return {}
 
     # ------------------------------------------------------------ API: trading
@@ -550,37 +550,37 @@ class App:
                     extra = f" — {res['volume']} lot @ {res['price']}"
                 self.log("info", f"{self._name(acc_id)}: {what}{extra}")
             else:
-                self.log("error", f"{self._name(acc_id)}: {what} başarısız: "
+                self.log("error", f"{self._name(acc_id)}: {what} failed: "
                                   f"{res.get('error')}")
         return cb
 
     def api_order(self, args):
         side = args.get("side")
         if side not in ("buy", "sell"):
-            raise ApiError("Geçersiz yön")
+            raise ApiError("Invalid side")
         symbol = (args.get("symbol") or "").strip()
         volume = _num(args.get("volume"))
         if not symbol:
-            raise ApiError("Sembol girin")
+            raise ApiError("Enter a symbol")
         if volume <= 0:
-            raise ApiError("Lot sıfırdan büyük olmalı")
+            raise ApiError("Lot must be greater than zero")
         sl, tp = _num(args.get("sl")), _num(args.get("tp"))
         with self.lock:
             ids = [a for a in args.get("accounts") or [] if a in self.rt]
             if not ids:
-                raise ApiError("En az bir hesap seçin")
+                raise ApiError("Select at least one account")
             sent = 0
             for acc_id in ids:
                 rt = self.rt[acc_id]
-                label = f"{symbol} {'AL' if side == 'buy' else 'SAT'}"
+                label = f"{symbol} {'BUY' if side == 'buy' else 'SELL'}"
                 if not rt["online"]:
                     self.log("error", f"{self._name(acc_id)}: {label} "
-                                      f"gönderilemedi: hesap bağlı değil")
+                                      f"not sent: account is not connected")
                     continue
                 sym = resolve_symbol(symbol, rt["symset"])
                 if sym is None:
-                    self.log("error", f"{self._name(acc_id)}: {symbol} bu "
-                                      f"hesapta bulunamadı")
+                    self.log("error", f"{self._name(acc_id)}: {symbol} not found "
+                                      f"on this account")
                     continue
                 self._send(acc_id, {
                     "kind": "open", "symbol": sym, "side": side,
@@ -595,7 +595,7 @@ class App:
             self._send(args["account"],
                        {"kind": "close", "ticket": int(args["ticket"])},
                        self._report(args["account"],
-                                    f"#{args['ticket']} kapatma"))
+                                    f"#{args['ticket']} close"))
         return {}
 
     def api_close_all(self, args):
@@ -607,7 +607,7 @@ class App:
                 for p in (snap["positions"] if snap else []):
                     self._send(acc_id, {"kind": "close", "ticket": p["ticket"]},
                                self._report(acc_id, f"{p['symbol']} "
-                                                    f"#{p['ticket']} kapatma"))
+                                                    f"#{p['ticket']} close"))
                     n += 1
             return {"sent": n}
 
@@ -617,7 +617,7 @@ class App:
             self._send(args["account"],
                        {"kind": "cancel_order", "ticket": int(args["ticket"])},
                        self._report(args["account"],
-                                    f"bekleyen emir #{args['ticket']} iptali"))
+                                    f"cancel pending order #{args['ticket']}"))
         return {}
 
     def api_clear_logs(self, args):
@@ -670,13 +670,13 @@ def serve(app: App, port=0, token=None):
                 req = json.loads(self.rfile.read(n) or b"{}")
                 fn = getattr(app, "api_" + str(req.get("method")), None)
                 if fn is None:
-                    raise ApiError("Bilinmeyen işlem")
+                    raise ApiError("Unknown action")
                 out = {"ok": True, "result": fn(req.get("args") or {})}
             except ApiError as e:
                 out = {"ok": False, "error": str(e)}
             except Exception as e:
-                app.log("error", f"İç hata: {e!r}")
-                out = {"ok": False, "error": f"Beklenmeyen hata: {e}"}
+                app.log("error", f"Internal error: {e!r}")
+                out = {"ok": False, "error": f"Unexpected error: {e}"}
             self._reply(200, json.dumps(out).encode("utf-8"),
                         "application/json")
 

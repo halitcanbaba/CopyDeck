@@ -21,7 +21,7 @@ def main():
     args = sys.argv[1:]
     if _already_running():
         ctypes.windll.user32.MessageBoxW(
-            None, "CopyDeck zaten çalışıyor.", APP_NAME, 0x40)
+            None, "CopyDeck is already running.", APP_NAME, 0x40)
         return
     sim = "--sim" in args or os.environ.get("COPYDECK_SIM") == "1"
     app = App(sim=sim)

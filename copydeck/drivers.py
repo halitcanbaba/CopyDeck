@@ -42,18 +42,18 @@ _RET_INVALID_STOPS = 10016
 _RET_NO_CHANGES = 10025
 _RET_INVALID_FILL = 10030
 _RET_TEXT = {
-    10006: "emir reddedildi", 10013: "geçersiz emir", 10014: "geçersiz lot",
-    10015: "geçersiz fiyat", 10016: "geçersiz SL/TP", 10017: "işlem kapalı",
-    10018: "piyasa kapalı", 10019: "yetersiz bakiye", 10024: "çok sık istek",
-    10026: "sunucuda algo işlem kapalı", 10027: "terminalde Algo Trading kapalı",
-    10031: "sunucu bağlantısı yok", 10033: "bekleyen emir limiti doldu",
-    10034: "sembol lot limiti doldu", 10044: "sadece kapatmaya izin var",
+    10006: "order rejected", 10013: "invalid order", 10014: "invalid lot",
+    10015: "invalid price", 10016: "invalid SL/TP", 10017: "trading disabled",
+    10018: "market closed", 10019: "not enough money", 10024: "too many requests",
+    10026: "algo trading disabled by server", 10027: "Algo Trading is off in the terminal",
+    10031: "no connection to the server", 10033: "pending order limit reached",
+    10034: "symbol volume limit reached", 10044: "only closing is allowed",
 }
 _INIT_TEXT = {
-    -6: "Giriş başarısız: hesap no, şifre veya sunucu hatalı",
-    -10005: "Terminal yanıt vermedi (zaman aşımı)",
-    -10003: "Terminal başlatılamadı",
-    -10004: "Terminal ile bağlantı kurulamadı",
+    -6: "Login failed: wrong login, password or server",
+    -10005: "The terminal did not respond (timeout)",
+    -10003: "The terminal could not be started",
+    -10004: "Could not connect to the terminal",
 }
 
 
@@ -98,7 +98,7 @@ class MT5Driver:
             try:
                 login = int(login_text)
             except ValueError:
-                raise DriverError("Hesap numarası sayı olmalı", fatal=True)
+                raise DriverError("The login must be a number", fatal=True)
         if self._first:
             self._first = False
             pids = terminals.find_pids(self.exe)
@@ -116,7 +116,7 @@ class MT5Driver:
                                          self.status)
                 except Exception:
                     pass  # the terminal still works with the stock MQL5 set
-                self.status("Terminal başlatılıyor…")
+                self.status("Starting terminal…")
                 # Started hidden; the app window picks it up and shows it.
                 if apply:
                     ini = terminals.write_start_config(inst, login, password,
@@ -130,20 +130,20 @@ class MT5Driver:
                     terminals.launch(self.exe, hidden=True)
                 time.sleep(3)
             if apply:
-                self.status("Hesaba giriş yapılıyor…")
+                self.status("Logging in…")
                 ok = mt5.initialize(path=self.exe, login=login,
                                     password=password, server=server,
                                     portable=True, timeout=120000)
             else:
-                self.status("Terminal bekleniyor…")
+                self.status("Waiting for the terminal…")
                 ok = mt5.initialize(path=self.exe, portable=True, timeout=30000)
             if not ok:
                 code, msg = mt5.last_error()
                 mt5.shutdown()
                 if not apply:
                     raise DriverError(
-                        "Terminalde bir hesaba giriş yapın (Dosya › Hesaba "
-                        "giriş veya Hesap aç); bağlantı kendiliğinden kurulur")
+                        "Log in to an account inside the terminal (File › Login "
+                        "or Open an Account); it connects by itself")
                 reason = terminals.auth_failure(inst, started)
                 if reason or code == -6:
                     # Never repeat a rejected password (brokers lock accounts):
@@ -152,8 +152,8 @@ class MT5Driver:
                     self._gave_up = True
                     detail = f" ({reason})" if reason else ""
                     raise DriverError(
-                        _INIT_TEXT[-6] + detail + ". Bilgileri düzeltin veya "
-                        "terminalin içinden giriş yapın")
+                        _INIT_TEXT[-6] + detail + ". Correct the details or "
+                        "log in inside the terminal")
                 raise DriverError(_INIT_TEXT.get(code, f"{msg} ({code})"))
         finally:
             terminals.remove_start_config(inst)
@@ -184,10 +184,10 @@ class MT5Driver:
         mt5 = self.mt5
         ti, ai = mt5.terminal_info(), mt5.account_info()
         if ti is None or ai is None:
-            raise DriverError("Terminal bağlantısı koptu")
+            raise DriverError("Lost connection to the terminal")
         pos, ords = mt5.positions_get(), mt5.orders_get()
         if pos is None or ords is None:
-            raise DriverError("Terminalden veri alınamadı")
+            raise DriverError("Could not read data from the terminal")
         if ai.login != self._login:
             # The user switched accounts inside the terminal: nothing from
             # the previous account may be carried over.
@@ -264,7 +264,7 @@ class MT5Driver:
         mt5 = self.mt5
         info = mt5.symbol_info(name)
         if info is None:
-            raise DriverError(f"sembol bulunamadı: {name}")
+            raise DriverError(f"symbol not found: {name}")
         if not info.visible:
             mt5.symbol_select(name, True)
             info = mt5.symbol_info(name) or info
@@ -276,7 +276,7 @@ class MT5Driver:
             if tick is not None and tick.ask > 0 and tick.bid > 0:
                 return tick
             time.sleep(0.05)
-        raise DriverError(f"{name} için fiyat alınamadı")
+        raise DriverError(f"no price available for {name}")
 
     @staticmethod
     def _norm_volume(info, raw, force_min=True):
@@ -284,7 +284,7 @@ class MT5Driver:
         if vol < info.volume_min - 1e-9:
             if not force_min:
                 raise DriverError(
-                    f"lot ({raw:.4f}) minimumun ({info.volume_min}) altında")
+                    f"lot ({raw:.4f}) is below the minimum ({info.volume_min})")
             vol = info.volume_min
         if info.volume_max > 0:
             vol = min(vol, info.volume_max)
@@ -309,14 +309,14 @@ class MT5Driver:
             res = mt5.order_send(req)
             if res is None:
                 code, msg = mt5.last_error()
-                raise DriverError(f"emir gönderilemedi: {msg} ({code})")
+                raise DriverError(f"order could not be sent: {msg} ({code})")
             if res.retcode != _RET_INVALID_FILL:
                 break
         return res
 
     @staticmethod
     def _fail(res):
-        text = _RET_TEXT.get(res.retcode) or res.comment or "hata"
+        text = _RET_TEXT.get(res.retcode) or res.comment or "error"
         return {"ok": False, "error": f"{text} ({res.retcode})",
                 "retcode": res.retcode}
 
@@ -343,7 +343,7 @@ class MT5Driver:
             dev = abs((tick.ask if buy else tick.bid) - ref) / info.point
             if dev > max_dev:
                 return {"ok": False, "error":
-                        f"fiyat sapması çok yüksek ({dev:.0f} puan)"}
+                        f"price deviation too high ({dev:.0f} points)"}
         comment = (c.get("comment") or "")[:31]
         req = {"action": mt5.TRADE_ACTION_DEAL, "symbol": sym, "volume": vol,
                "type": mt5.ORDER_TYPE_BUY if buy else mt5.ORDER_TYPE_SELL,
@@ -360,7 +360,7 @@ class MT5Driver:
             req.pop("sl", None)
             req.pop("tp", None)
             res = self._deal(req, info, buy)
-            warn = "SL/TP broker tarafından reddedildi, işlem SL/TP'siz açıldı"
+            warn = "The broker rejected the SL/TP; the trade was opened without them"
         if res.retcode not in _RET_DONE:
             return self._fail(res)
         out = {"ok": True, "ticket": self._find_position(res, sym, comment),
@@ -425,7 +425,7 @@ class MT5Driver:
         res = mt5.order_send(req)
         if res is None:
             code, msg = mt5.last_error()
-            raise DriverError(f"emir gönderilemedi: {msg} ({code})")
+            raise DriverError(f"order could not be sent: {msg} ({code})")
         if res.retcode in _RET_DONE or res.retcode == _RET_NO_CHANGES:
             return {"ok": True}
         return self._fail(res)
@@ -452,7 +452,7 @@ class MT5Driver:
         mt5 = self.mt5
         os_ = mt5.orders_get(ticket=int(c["ticket"]))
         if not os_:
-            return {"ok": False, "gone": True, "error": "emir bulunamadı"}
+            return {"ok": False, "gone": True, "error": "order not found"}
         o = os_[0]
         info = self._sym(o.symbol)
         req = {"action": mt5.TRADE_ACTION_MODIFY, "order": o.ticket,
@@ -465,7 +465,7 @@ class MT5Driver:
         res = mt5.order_send(req)
         if res is None:
             code, msg = mt5.last_error()
-            raise DriverError(f"emir gönderilemedi: {msg} ({code})")
+            raise DriverError(f"order could not be sent: {msg} ({code})")
         if res.retcode in _RET_DONE or res.retcode == _RET_NO_CHANGES:
             return {"ok": True}
         return self._fail(res)
@@ -478,7 +478,7 @@ class MT5Driver:
                               "order": int(c["ticket"])})
         if res is None:
             code, msg = mt5.last_error()
-            raise DriverError(f"emir gönderilemedi: {msg} ({code})")
+            raise DriverError(f"order could not be sent: {msg} ({code})")
         if res.retcode not in _RET_DONE:
             return self._fail(res)
         return {"ok": True}
@@ -527,7 +527,7 @@ class SimDriver:
 
     def _spec(self, sym):
         if sym not in self.prices:
-            raise DriverError(f"sembol bulunamadı: {sym}")
+            raise DriverError(f"symbol not found: {sym}")
         base = sym[:len(sym) - len(self.suffix)] if self.suffix else sym
         return self.SPECS[base]
 
@@ -599,7 +599,7 @@ class SimDriver:
             "account": {
                 "login": self.cfg.get("login", 0),
                 "name": self.cfg.get("name", "Sim"),
-                "server": "Simülasyon", "currency": "USD",
+                "server": "Simulation", "currency": "USD",
                 "balance": round(self.balance, 2),
                 "equity": round(self.balance + total, 2), "margin": 0.0,
                 "margin_free": round(self.balance + total, 2),
@@ -619,7 +619,7 @@ class SimDriver:
         if vol < self.VOL_MIN - 1e-9:
             if not force_min:
                 raise DriverError(
-                    f"lot ({raw:.4f}) minimumun ({self.VOL_MIN}) altında")
+                    f"lot ({raw:.4f}) is below the minimum ({self.VOL_MIN})")
             vol = self.VOL_MIN
         return min(vol, self.VOL_MAX)
 
@@ -631,7 +631,7 @@ class SimDriver:
         price = ask if c["side"] == "buy" else bid
         ref, max_dev = c.get("ref_price"), c.get("max_dev_points")
         if ref and max_dev and abs(price - ref) / self._point(sym) > max_dev:
-            return {"ok": False, "error": "fiyat sapması çok yüksek"}
+            return {"ok": False, "error": "price deviation too high"}
         t = self._next()
         self.positions[t] = {
             "ticket": t, "symbol": sym, "side": c["side"], "volume": vol,
@@ -681,7 +681,7 @@ class SimDriver:
     def _do_modify_order(self, c):
         o = self.orders.get(int(c["ticket"]))
         if o is None:
-            return {"ok": False, "gone": True, "error": "emir bulunamadı"}
+            return {"ok": False, "gone": True, "error": "order not found"}
         o["price"] = c["price"]
         o["sl"], o["tp"] = c.get("sl") or 0.0, c.get("tp") or 0.0
         o["stoplimit"] = c.get("stoplimit") or 0.0

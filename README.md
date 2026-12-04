@@ -23,14 +23,13 @@ You need Windows and MetaTrader 5 installed (your broker's own installer is
 best).
 
 1. Run `CopyDeck.exe`.
-2. Click **Terminal ekle** to open a terminal. Enter your login, or leave it
+2. Click **Add terminal** to open a terminal. Enter your login, or leave it
    blank and log in from inside the terminal as you normally would.
-3. To copy trades, open the **Kopyalama** tab and pick a source and a target
+3. To copy trades, open the **Copying** tab and pick a source and a target
    account.
 
-A few things worth knowing: copying only works while CopyDeck is open, trades
-opened before you set up a link are left alone, and the interface is in
-Turkish for now.
+Two things worth knowing: copying only works while CopyDeck is open, and
+trades opened before you set up a link are left alone.
 
 ## Building from source
 

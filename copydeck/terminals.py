@@ -117,7 +117,7 @@ def link_shared(inst_dir: str, base_path: str, status=lambda t: None) -> None:
     if key not in done:
         data = _data_dirs().get(os.path.normpath(base_path).lower())
         if data:
-            status("Mevcut EA ve göstergeler içe aktarılıyor…")
+            status("Importing existing EAs and indicators…")
             for name in SHARED_DIRS:
                 src = os.path.join(data, "MQL5", name)
                 if os.path.isdir(src):
@@ -169,7 +169,7 @@ def setup_mql5(inst_dir: str, base_path: str, shared: bool,
     # already installed in the MT5 it was cloned from.
     data = _data_dirs().get(os.path.normpath(base_path).lower())
     if data:
-        status("Mevcut EA ve göstergeler kopyalanıyor…")
+        status("Copying existing EAs and indicators…")
         for name in SHARED_DIRS:
             src = os.path.join(data, "MQL5", name)
             if os.path.isdir(src):
@@ -226,8 +226,8 @@ def prepare_instance(base_path: str, inst_dir: str, status=lambda t: None) -> st
         return exe
     if not os.path.isfile(src_exe):
         raise FileNotFoundError(
-            f"MetaTrader 5 kurulumu bulunamadı: {base_path}")
-    status("Terminal kopyası hazırlanıyor…")
+            f"MetaTrader 5 installation not found: {base_path}")
+    status("Preparing the terminal copy…")
     os.makedirs(inst_dir, exist_ok=True)
     for d in _COPY_DIRS:
         src = os.path.join(base_path, d)

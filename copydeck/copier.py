@@ -246,7 +246,7 @@ class Copier:
                         "ts": now, "fail": 0}
                     del st["ord"][t]
                     self.dirty = True
-                    self._info(link, f"bekleyen emir gerçekleşti: "
+                    self._info(link, f"pending order filled: "
                                      f"{mpos[t]['symbol']} #{slave}")
                 elif slave in sord or fresh:
                     wait = e.setdefault("fill_wait", now)
@@ -260,7 +260,7 @@ class Copier:
                     self.dirty = True
             else:
                 if slave in sord or fresh:
-                    self._cancel_pending(lid, link, t, e, slave, "iptal edildi")
+                    self._cancel_pending(lid, link, t, e, slave, "cancelled")
                 elif slave in spos:
                     # Source order filled and closed between two reads.
                     e["busy"] = True
@@ -282,7 +282,7 @@ class Copier:
         sym = self._resolve(link, o["symbol"])
         if sym is None:
             st["ord"][t] = {"state": "failed"}
-            self._err(link, f"{o['symbol']} hedef hesapta bulunamadı")
+            self._err(link, f"{o['symbol']} not found on the target account")
             return
         sltp = link.get("copy_sltp", True)
         e = {"state": "opening", "busy": True, "slave": None,
@@ -300,11 +300,11 @@ class Copier:
             self.dirty = True
             if res.get("ok"):
                 e["state"], e["slave"] = "open", res["ticket"]
-                self._info(link, f"bekleyen emir kopyalandı: {sym} "
+                self._info(link, f"pending order copied: {sym} "
                                  f"{o['otype']} {res.get('volume')} lot")
             else:
                 e["state"] = "failed"
-                self._err(link, f"bekleyen emir kopyalanamadı ({sym}): "
+                self._err(link, f"pending order not copied ({sym}): "
                                 f"{res.get('error')}")
         self._send(link["target"], {
             "kind": "pending", "symbol": sym, "otype": o["otype"],
@@ -329,7 +329,7 @@ class Copier:
                 e.update(new)
                 e["fail"] = 0
                 if not res.get("ok"):
-                    self._err(link, f"bekleyen emir güncellenemedi: "
+                    self._err(link, f"pending order not updated: "
                                     f"{res.get('error')}")
             else:
                 e["fail"] = e.get("fail", 0) + 1
@@ -347,13 +347,13 @@ class Copier:
             if res.get("ok"):
                 del self.state[lid]["ord"][t]
                 if note:
-                    self._info(link, f"bekleyen emir {note} #{slave}")
+                    self._info(link, f"pending order {note} #{slave}")
             else:
                 e["fail"] = e.get("fail", 0) + 1
                 if e["fail"] >= 5:
                     del self.state[lid]["ord"][t]
-                    self._err(link, f"bekleyen emir #{slave} iptal edilemedi: "
-                                    f"{res.get('error')} — elle iptal edin")
+                    self._err(link, f"pending order #{slave} could not be cancelled: "
+                                    f"{res.get('error')} — cancel it manually")
         self._send(link["target"], {"kind": "cancel_order", "ticket": slave},
                    done)
 
@@ -372,8 +372,8 @@ class Copier:
             if not alive:
                 e["state"] = "detached"
                 self.dirty = True
-                self._warn(link, f"{p['symbol']} hedef hesapta kapanmış; "
-                                 f"bu işlem artık takip edilmiyor")
+                self._warn(link, f"{p['symbol']} was closed on the target account; "
+                                 f"it is no longer tracked")
                 continue
             e["slave"] = alive
             if p["volume"] < e["mvol"] - 1e-9:
@@ -414,14 +414,14 @@ class Copier:
         sym = self._resolve(link, p["symbol"])
         if sym is None:
             st["pos"][t] = {"state": "failed"}
-            self._err(link, f"{p['symbol']} hedef hesapta bulunamadı; "
-                            f"bağlantıya sembol eşleştirmesi ekleyin")
+            self._err(link, f"{p['symbol']} not found on the target account; "
+                            f"add a symbol mapping to the link")
             return
         floor = float(link.get("min_equity") or 0)
         if floor > 0 and s["account"]["equity"] < floor:
             st["pos"][t] = {"state": "ignored"}
-            self._warn(link, f"{sym} kopyalanmadı: hedef varlık "
-                             f"{s['account']['equity']:.2f}, sınır {floor:.2f}")
+            self._warn(link, f"{sym} not copied: target equity "
+                             f"{s['account']['equity']:.2f}, limit {floor:.2f}")
             return
         sltp = link.get("copy_sltp", True)
         e = {"state": "opening", "busy": True, "slave": [],
@@ -439,15 +439,15 @@ class Copier:
             if res.get("ok"):
                 e["state"], e["slave"] = "open", [res["ticket"]]
                 ms = (time.perf_counter() - sent) * 1000
-                side = "AL" if p["side"] == "buy" else "SAT"
-                self._info(link, f"kopyalandı: {sym} {side} "
+                side = "BUY" if p["side"] == "buy" else "SELL"
+                self._info(link, f"copied: {sym} {side} "
                                  f"{res.get('volume')} lot @ {res.get('price')} "
                                  f"({ms:.0f} ms)")
                 if res.get("warning"):
                     self._warn(link, res["warning"])
             else:
                 e["state"] = "failed"
-                self._err(link, f"kopyalanamadı ({sym}): {res.get('error')}")
+                self._err(link, f"not copied ({sym}): {res.get('error')}")
         self._send(link["target"], {
             "kind": "open", "symbol": sym, "side": p["side"],
             "volume": self._scale(link, p["volume"], m, s),
@@ -465,7 +465,7 @@ class Copier:
         def done(res):
             left[0] -= 1
             if not res.get("ok"):
-                errors.append(res.get("error") or "hata")
+                errors.append(res.get("error") or "error")
             if left[0] == 0 and self._live(lid, "pos", t, e):
                 e["busy"] = False
                 e["ts"] = self._now()
@@ -481,10 +481,10 @@ class Copier:
         def finish(ok, errors):
             e["mvol"] = new_vol
             if ok:
-                self._info(link, f"kısmi kapanış kopyalandı: {p['symbol']} "
-                                 f"(%{frac * 100:.0f})")
+                self._info(link, f"partial close copied: {p['symbol']} "
+                                 f"({frac * 100:.0f}%)")
             else:
-                self._err(link, f"kısmi kapanış kopyalanamadı "
+                self._err(link, f"partial close not copied "
                                 f"({p['symbol']}): {errors[0]}")
         self._fanout(lid, t, e, alive, lambda tk: {
             "kind": "close", "ticket": tk, "fraction": frac,
@@ -511,10 +511,10 @@ class Copier:
             if res.get("ok"):
                 if res["ticket"] not in e["slave"]:
                     e["slave"].append(res["ticket"])
-                self._info(link, f"pozisyon artırıldı: {sym} "
+                self._info(link, f"position increased: {sym} "
                                  f"+{res.get('volume')} lot")
             else:
-                self._err(link, f"pozisyon artırılamadı ({sym}): "
+                self._err(link, f"position not increased ({sym}): "
                                 f"{res.get('error')}")
         self._send(link["target"], {
             "kind": "open", "symbol": sym, "side": p["side"],
@@ -530,9 +530,9 @@ class Copier:
             if ok or e.get("fail", 0) >= 2:
                 e["sl"], e["tp"], e["fail"] = sl, tp, 0
                 if ok:
-                    self._info(link, f"SL/TP güncellendi: {p['symbol']}")
+                    self._info(link, f"SL/TP updated: {p['symbol']}")
                 else:
-                    self._err(link, f"SL/TP güncellenemedi ({p['symbol']}): "
+                    self._err(link, f"SL/TP not updated ({p['symbol']}): "
                                     f"{errors[0]}")
             else:
                 e["fail"] = e.get("fail", 0) + 1
@@ -546,14 +546,14 @@ class Copier:
             if ok:
                 if st:
                     st["pos"].pop(t, None)
-                self._info(link, f"kapatıldı: hedef #{', #'.join(map(str, alive))}")
+                self._info(link, f"closed: target #{', #'.join(map(str, alive))}")
                 return
             e["fail"] = e.get("fail", 0) + 1
             e["retry_at"] = self._now() + min(2 * e["fail"], 10)
             if e["fail"] >= 5:
                 e["state"] = "failed"
-                self._err(link, f"hedef pozisyon #{alive[0]} kapatılamadı: "
-                                f"{errors[0]} — elle kapatın")
+                self._err(link, f"target position #{alive[0]} could not be closed: "
+                                f"{errors[0]} — close it manually")
         self._fanout(lid, t, e, alive, lambda tk: {
             "kind": "close", "ticket": tk, "comment": f"CD:{t}"},
             finish, link["target"])
